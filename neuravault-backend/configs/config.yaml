@@ -1,0 +1,88 @@
+# 服务器配置
+server:
+  port: 8080
+  mode: debug  # debug, release, test
+
+# 数据库配置
+database:
+  # SQLite (开发环境)
+  url: "sqlite://./data/neuravault.db?_foreign_keys=on"
+  
+  # PostgreSQL (生产环境)
+  # url: "postgres://user:password@localhost:5432/neuravault?sslmode=disable"
+
+# Redis 配置
+redis:
+  url: "redis://localhost:6379/0"
+
+# 存储配置
+storage:
+  type: "local"  # local, minio
+  local:
+    base_dir: "./uploads"
+    base_url: "http://localhost:8080/uploads"
+  minio:
+    endpoint: "localhost:9000"
+    access_key: "minioadmin"
+    secret_key: "minioadmin"
+    bucket: "neuravault"
+    use_ssl: false
+
+# JWT 配置
+jwt:
+  secret_key: "your-secret-key-change-in-production"
+  access_token_expire: 15  # minutes
+  refresh_token_expire: 10080  # minutes (7 days)
+
+# 文件上传限制
+upload:
+  max_size: 524288000  # 500MB in bytes
+  allowed_types:
+    - "image/jpeg"
+    - "image/png"
+    - "image/webp"
+    - "image/svg+xml"
+    - "video/mp4"
+    - "video/quicktime"
+    - "audio/mpeg"
+    - "audio/wav"
+    - "model/obj"
+    - "model/gltf-binary"
+
+# 创作者等级配置
+creator:
+  levels:
+    l1:
+      name: "新手"
+      download_share: 50
+      min_uploads: 0
+    l2:
+      name: "进阶"
+      download_share: 50
+      min_uploads: 20
+    l3:
+      name: "专业"
+      download_share: 60
+      min_downloads: 1000
+    l4:
+      name: "专家"
+      download_share: 70
+      min_downloads: 5000
+    l5:
+      name: "大师"
+      download_share: 80
+      invitation_only: true
+
+# 审核配置
+review:
+  auto_review_enabled: true
+  nsfw_threshold: 0.6
+  violence_threshold: 0.6
+  regular_review_hours: 24  # hours
+  express_review_hours: 2  # hours
+
+# 提现配置
+withdrawal:
+  min_amount: 50  # CNY
+  fee_rate: 0.05  # 5%
+  auto_review_limit: 500  # CNY
