@@ -26,6 +26,9 @@
 | **后端框架** | Go (Gin) | 高性能，适合高并发场景 |
 | **数据库（初期）** | SQLite | 快速开发，降低初期运维成本 |
 | **数据库（生产）** | PostgreSQL 14 | 支持平滑迁移，功能强大 |
+| **前端框架** | Next.js 14 + React 18 + TypeScript | SSR/SSG 支持，SEO 友好，类型安全 |
+| **UI 组件库** | Ant Design 5 + TailwindCSS | 丰富的组件库 + 灵活的样式系统 |
+| **状态管理** | Zustand | 轻量级，易用，性能优秀 |
 | **部署环境** | AWS | 全球化部署，服务丰富 |
 | **对象存储** | MinIO (S3 协议) + 本地存储 | 支持策略模式，灵活扩展 |
 | **支付渠道** | 支付宝 / 微信支付 / Stripe | 覆盖全球用户 |
@@ -175,9 +178,625 @@ graph TB
 
 ---
 
-## 三、组件与接口
+## 三、前端技术方案
 
-### 3.1 核心服务模块
+### 3.1 前端架构
+
+```mermaid
+graph TB
+    subgraph 用户层
+        Web[Web 浏览器]
+        Mobile[移动浏览器]
+    end
+    
+    subgraph CDN 层
+        CloudFront[AWS CloudFront]
+        S3[S3 静态资源]
+    end
+    
+    subgraph 应用层
+        NextJS[Next.js 14 应用]
+        SSR[SSR 渲染]
+        SSG[SSG 静态生成]
+        ISR[ISR 增量更新]
+    end
+    
+    subgraph 组件层
+        Pages[页面组件]
+        Components[通用组件]
+        Business[业务组件]
+        Layouts[布局组件]
+    end
+    
+    subgraph 状态管理
+        Zustand[Zustand Store]
+        Query[TanStack Query]
+        Form[React Hook Form]
+    end
+    
+    subgraph 服务层
+        API[API 客户端]
+        Auth[认证服务]
+        Storage[上传服务]
+        Utils[工具函数]
+    end
+    
+    Web --> CloudFront
+    Mobile --> CloudFront
+    CloudFront --> NextJS
+    
+    NextJS --> SSR
+    NextJS --> SSG
+    NextJS --> ISR
+    
+    NextJS --> Pages
+    Pages --> Components
+    Pages --> Business
+    Pages --> Layouts
+    
+    Pages --> Zustand
+    Pages --> Query
+    Pages --> Form
+    
+    Pages --> API
+    API --> Auth
+    API --> Storage
+```
+
+### 3.2 技术栈明细
+
+| 类别 | 技术 | 版本 | 用途 |
+|------|------|------|------|
+| **框架** | Next.js | 14.x | React 全栈框架 |
+| **语言** | TypeScript | 5.x | 类型安全 |
+| **UI 库** | Ant Design | 5.x | 组件库 |
+| **样式** | TailwindCSS | 3.x | 原子化 CSS |
+| **状态管理** | Zustand | 4.x | 全局状态 |
+| **数据请求** | TanStack Query | 5.x | 服务端状态管理 |
+| **表单处理** | React Hook Form | 7.x | 表单验证 |
+| **图表** | ECharts | 5.x | 数据可视化 |
+| **播放器** | Video.js | 8.x | 视频播放 |
+| **3D 渲染** | Three.js | r150+ | 3D 模型查看 |
+| **音频** | Wavesurfer.js | 7.x | 音频波形展示 |
+| **图标** | @ant-design/icons | 5.x | 图标库 |
+| **日期处理** | Day.js | 1.x | 日期格式化 |
+| **国际化** | next-intl | 3.x | 多语言支持 |
+
+### 3.3 项目结构
+
+```
+neuravault-frontend/
+├── public/                      # 静态资源
+│   ├── images/
+│   ├── fonts/
+│   └── locales/                 # 国际化文件
+│       ├── zh-CN.json
+│       └── en-US.json
+├── src/
+│   ├── app/                     # Next.js 14 App Router
+│   │   ├── (auth)/              # 认证相关页面组
+│   │   │   ├── login/
+│   │   │   ├── register/
+│   │   │   └── forgot-password/
+│   │   ├── (main)/              # 主站页面组
+│   │   │   ├── page.tsx         # 首页
+│   │   │   ├── assets/          # 资源列表
+│   │   │   ├── assets/[id]/     # 资源详情
+│   │   │   ├── categories/      # 分类页面
+│   │   │   └── creators/        # 创作者页面
+│   │   ├── (dashboard)/         # 用户中心页面组
+│   │   │   ├── dashboard/
+│   │   │   │   ├── page.tsx     # 概览
+│   │   │   │   ├── assets/      # 我的资源
+│   │   │   │   ├── downloads/   # 下载记录
+│   │   │   │   ├── favorites/   # 收藏
+│   │   │   │   ├── earnings/    # 收益管理
+│   │   │   │   └── settings/    # 账户设置
+│   │   │   └── layout.tsx       # 后台布局
+│   │   ├── admin/               # 管理后台
+│   │   │   ├── dashboard/
+│   │   │   ├── users/
+│   │   │   ├── assets/
+│   │   │   ├── reviews/
+│   │   │   ├── withdrawals/
+│   │   │   └── analytics/
+│   │   ├── layout.tsx           # 根布局
+│   │   └── not-found.tsx        # 404 页面
+│   │
+│   ├── components/              # 组件
+│   │   ├── ui/                  # 基础 UI 组件
+│   │   │   ├── Button/
+│   │   │   ├── Input/
+│   │   │   ├── Modal/
+│   │   │   ├── Table/
+│   │   │   └── ...
+│   │   ├── business/            # 业务组件
+│   │   │   ├── AssetCard/       # 资源卡片
+│   │   │   ├── AssetGrid/       # 资源网格
+│   │   │   ├── AssetUploader/   # 资源上传器
+│   │   │   ├── CreditDisplay/   # 积分展示
+│   │   │   ├── CreatorCard/     # 创作者卡片
+│   │   │   └── ...
+│   │   ├── media/               # 媒体组件
+│   │   │   ├── ImageViewer/     # 图片查看器
+│   │   │   ├── VideoPlayer/     # 视频播放器
+│   │   │   ├── AudioPlayer/     # 音频播放器
+│   │   │   ├── Model3DViewer/   # 3D 模型查看器
+│   │   │   └── ...
+│   │   └── layout/              # 布局组件
+│   │       ├── Header/
+│   │       ├── Footer/
+│   │       ├── Sidebar/
+│   │       └── ...
+│   │
+│   ├── stores/                  # Zustand 状态管理
+│   │   ├── user.ts              # 用户状态
+│   │   ├── credit.ts            # 积分状态
+│   │   ├── upload.ts            # 上传状态
+│   │   └── index.ts
+│   │
+│   ├── hooks/                   # 自定义 Hooks
+│   │   ├── useAuth.ts           # 认证 Hook
+│   │   ├── useAssets.ts         # 资源相关 Hooks
+│   │   ├── useUpload.ts         # 上传 Hook
+│   │   ├── useCredit.ts         # 积分 Hook
+│   │   └── ...
+│   │
+│   ├── services/                # API 服务
+│   │   ├── api.ts               # API 客户端配置
+│   │   ├── auth.ts              # 认证服务
+│   │   ├── assets.ts            # 资源服务
+│   │   ├── user.ts              # 用户服务
+│   │   ├── trade.ts             # 交易服务
+│   │   └── ...
+│   │
+│   ├── types/                   # TypeScript 类型定义
+│   │   ├── user.ts
+│   │   ├── asset.ts
+│   │   ├── transaction.ts
+│   │   └── index.ts
+│   │
+│   ├── utils/                   # 工具函数
+│   │   ├── format.ts            # 格式化函数
+│   │   ├── validator.ts         # 验证函数
+│   │   ├── storage.ts           # 本地存储
+│   │   └── ...
+│   │
+│   ├── constants/               # 常量定义
+│   │   ├── routes.ts            # 路由常量
+│   │   ├── assets.ts            # 资源常量
+│   │   └── ...
+│   │
+│   └── styles/                  # 全局样式
+│       ├── globals.css
+│       ├── variables.css
+│       └── ...
+│
+├── .env.local                   # 环境变量
+├── next.config.js               # Next.js 配置
+├── tailwind.config.js           # Tailwind 配置
+├── tsconfig.json                # TypeScript 配置
+├── package.json
+└── README.md
+```
+
+### 3.4 核心页面设计
+
+#### 3.4.1 首页布局
+
+```mermaid
+graph TB
+    subgraph 首页
+        Header[导航栏<br/>Logo/搜索/用户菜单]
+        Banner[轮播 Banner<br/>推荐活动/精选资源]
+        Categories[分类导航<br/>图片/视频/音乐/3D/提示词]
+        Featured[精选推荐<br/>编辑精选/本周热门]
+        NewAssets[最新上架]
+        TopCreators[热门创作者]
+        Footer[页脚<br/>链接/版权信息]
+    end
+    
+    Header --> Banner
+    Banner --> Categories
+    Categories --> Featured
+    Featured --> NewAssets
+    NewAssets --> TopCreators
+    TopCreators --> Footer
+```
+
+#### 3.4.2 资源详情页
+
+```mermaid
+graph TB
+    subgraph 资源详情页
+        Breadcrumb[面包屑导航]
+        MediaViewer[媒体查看器<br/>图片/视频/3D/音频]
+        AssetInfo[资源信息<br/>标题/作者/价格/标签]
+        ActionButtons[操作按钮<br/>下载/收藏/点赞]
+        Tabs[标签页<br/>描述/评论/相关推荐]
+        Description[资源描述<br/>技术参数/AI 模型信息]
+        Comments[评论区]
+        Related[相关推荐]
+    end
+    
+    Breadcrumb --> MediaViewer
+    MediaViewer --> AssetInfo
+    AssetInfo --> ActionButtons
+    ActionButtons --> Tabs
+    Tabs --> Description
+    Tabs --> Comments
+    Tabs --> Related
+```
+
+#### 3.4.3 创作者中心
+
+```mermaid
+graph TB
+    subgraph 创作者中心
+        DashboardLayout[后台布局<br/>侧边栏 + 内容区]
+        Overview[概览卡片<br/>积分/收益/下载量统计]
+        AssetList[资源列表<br/>状态/操作]
+        UploadModal[上传弹窗<br/>分步表单]
+        EarningsChart[收益图表<br/>日/周/月趋势]
+    end
+    
+    DashboardLayout --> Overview
+    DashboardLayout --> AssetList
+    AssetList --> UploadModal
+    DashboardLayout --> EarningsChart
+```
+
+### 3.5 状态管理设计
+
+```typescript
+// stores/user.ts - 用户状态
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+
+interface User {
+  id: number
+  username: string
+  email: string
+  avatarUrl?: string
+  userType: 'user' | 'creator' | 'vip'
+  creatorLevel?: number
+  creditBalance: number
+  verificationStatus: 'unverified' | 'pending' | 'verified'
+}
+
+interface UserStore {
+  user: User | null
+  isAuthenticated: boolean
+  login: (token: string, user: User) => void
+  logout: () => void
+  updateCreditBalance: (amount: number) => void
+}
+
+export const useUserStore = create<UserStore>()(
+  persist(
+    (set) => ({
+      user: null,
+      isAuthenticated: false,
+      
+      login: (token, user) => {
+        localStorage.setItem('token', token)
+        set({ user, isAuthenticated: true })
+      },
+      
+      logout: () => {
+        localStorage.removeItem('token')
+        set({ user: null, isAuthenticated: false })
+      },
+      
+      updateCreditBalance: (amount) =>
+        set((state) => ({
+          user: state.user
+            ? { ...state.user, creditBalance: state.user.creditBalance + amount }
+            : null,
+        })),
+    }),
+    { name: 'user-storage' }
+  )
+)
+```
+
+### 3.6 API 客户端设计
+
+```typescript
+// services/api.ts
+import axios from 'axios'
+
+const api = axios.create({
+  baseURL: process.env.NEXT_PUBLIC_API_URL || '/api/v1',
+  timeout: 10000,
+})
+
+// 请求拦截器 - 添加 Token
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token')
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+// 响应拦截器 - 处理错误
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      // Token 过期，跳转登录
+      window.location.href = '/login'
+    }
+    return Promise.reject(error)
+  }
+)
+
+export default api
+```
+
+### 3.7 文件上传组件
+
+```typescript
+// components/business/AssetUploader.tsx
+import { useState } from 'react'
+import { Upload, message } from 'antd'
+import { UploadOutlined } from '@ant-design/icons'
+
+interface AssetUploaderProps {
+  assetType: 'image' | 'video' | 'audio' | '3d' | 'prompt'
+  onUploadComplete: (urls: string[]) => void
+  maxCount?: number
+}
+
+export const AssetUploader: React.FC<AssetUploaderProps> = ({
+  assetType,
+  onUploadComplete,
+  maxCount = 1,
+}) => {
+  const [uploading, setUploading] = useState(false)
+
+  // 获取上传 URL
+  const getUploadUrl = async (file: File) => {
+    const response = await api.post('/assets/upload-url', {
+      filename: file.name,
+      contentType: file.type,
+      assetType,
+    })
+    return response.data
+  }
+
+  // 直传文件到存储
+  const uploadFile = async (file: File, uploadUrl: string) => {
+    await fetch(uploadUrl, {
+      method: 'PUT',
+      body: file,
+      headers: {
+        'Content-Type': file.type,
+      },
+    })
+  }
+
+  const handleUpload = async (options: any) => {
+    const { file, onSuccess, onError } = options
+    setUploading(true)
+
+    try {
+      // 1. 获取预签名上传 URL
+      const { uploadUrl, fileUrl } = await getUploadUrl(file)
+      
+      // 2. 直传文件到对象存储
+      await uploadFile(file, uploadUrl)
+      
+      // 3. 回调成功
+      onSuccess({ fileUrl })
+      message.success(`${file.name} 上传成功`)
+    } catch (error) {
+      message.error(`${file.name} 上传失败`)
+      onError(error)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  return (
+    <Upload
+      accept={getAcceptTypes(assetType)}
+      maxCount={maxCount}
+      beforeUpload={() => false} // 阻止默认上传
+      customRequest={handleUpload}
+      progress={{ strokeColor: '#1890ff' }}
+    >
+      <Button icon={<UploadOutlined />} loading={uploading}>
+        选择文件
+      </Button>
+    </Upload>
+  )
+}
+```
+
+### 3.8 媒体播放器组件
+
+```typescript
+// components/media/VideoPlayer.tsx
+import { useEffect, useRef } from 'react'
+import videojs from 'video.js'
+import 'video.js/dist/video-js.css'
+
+interface VideoPlayerProps {
+  src: string
+  thumbnail?: string
+  autoplay?: boolean
+}
+
+export const VideoPlayer: React.FC<VideoPlayerProps> = ({
+  src,
+  thumbnail,
+  autoplay = false,
+}) => {
+  const videoRef = useRef<HTMLDivElement>(null)
+  const playerRef = useRef<videojs.Player | null>(null)
+
+  useEffect(() => {
+    if (!videoRef.current) return
+
+    playerRef.current = videojs(videoRef.current, {
+      autoplay,
+      controls: true,
+      responsive: true,
+      fluid: true,
+      poster: thumbnail,
+      sources: [{
+        src,
+        type: 'video/mp4',
+      }],
+    })
+
+    return () => {
+      if (playerRef.current) {
+        playerRef.current.dispose()
+      }
+    }
+  }, [src, thumbnail, autoplay])
+
+  return (
+    <div data-vjs-player>
+      <div ref={videoRef} className="video-js rounded-lg overflow-hidden" />
+    </div>
+  )
+}
+```
+
+### 3.9 反向代理配置
+
+由于在线预览环境只暴露单个端口，前端需要配置反向代理将 API 请求转发到后端：
+
+```javascript
+// next.config.js
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  async rewrites() {
+    return [
+      {
+        source: '/api/:path*',
+        destination: 'http://localhost:8080/api/:path*',
+      },
+    ]
+  },
+  
+  // 图片优化
+  images: {
+    domains: ['minio.neuravault.local', 'localhost'],
+    formats: ['image/avif', 'image/webp'],
+  },
+  
+  // 环境变量
+  env: {
+    NEXT_PUBLIC_API_URL: process.env.API_URL || '/api/v1',
+    NEXT_PUBLIC_APP_URL: process.env.APP_URL || 'http://localhost:3000',
+  },
+}
+
+module.exports = nextConfig
+```
+
+### 3.10 SSR/SSG 策略
+
+| 页面类型 | 渲染方式 | 理由 |
+|---------|---------|------|
+| 首页 | ISR (增量静态) | 频繁更新，需要 SEO |
+| 资源列表页 | ISR | 内容频繁变化，需要 SEO |
+| 资源详情页 | SSR + ISR | 实时价格，SEO 友好 |
+| 用户中心 | SSR | 个性化内容，需要认证 |
+| 管理后台 | SSR | 实时数据，需要权限 |
+| 登录注册页 | CSR | 纯交互，无需 SEO |
+
+### 3.11 性能优化
+
+**组件懒加载**：
+```typescript
+const Model3DViewer = dynamic(
+  () => import('@/components/media/Model3DViewer'),
+  { 
+    ssr: false,
+    loading: () => <div className="animate-pulse">加载中...</div>
+  }
+)
+```
+
+**图片优化**：
+```typescript
+import Image from 'next/image'
+
+<Image
+  src={asset.thumbnailUrl}
+  alt={asset.title}
+  width={400}
+  height={300}
+  loading="lazy"
+  placeholder="blur"
+  blurDataURL={asset.blurHash}
+/>
+```
+
+**虚拟列表**：
+```typescript
+import { FixedSizeList } from 'react-window'
+
+<FixedSizeList
+  height={600}
+  itemCount={assets.length}
+  itemSize={300}
+  width="100%"
+>
+  {({ index, style }) => (
+    <div style={style}>
+      <AssetCard asset={assets[index]} />
+    </div>
+  )}
+</FixedSizeList>
+```
+
+### 3.12 SEO 优化
+
+```typescript
+// app/assets/[id]/page.tsx
+import { Metadata } from 'next'
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const asset = await fetchAsset(params.id)
+  
+  return {
+    title: `${asset.title} - NeuraVault`,
+    description: asset.description,
+    openGraph: {
+      images: [asset.thumbnailUrl],
+      type: 'website',
+    },
+  }
+}
+```
+
+### 3.13 响应式设计
+
+```css
+/* TailwindCSS 响应式断言 */
+/* sm: 640px, md: 768px, lg: 1024px, xl: 1280px, 2xl: 1536px */
+
+/* 网格布局自适应 */
+<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+  <AssetCard />
+</div>
+
+/* 移动端隐藏侧边栏 */
+<aside className="hidden md:block w-64">
+  <Sidebar />
+</aside>
+```
+
+---
+
+## 四、组件与接口
 
 | 服务 | 职责 | 主要接口 |
 |------|------|---------|
