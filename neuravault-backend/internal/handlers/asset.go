@@ -3,9 +3,9 @@ package handlers
 import (
 	"net/http"
 
+	"github.com/gin-gonic/gin"
 	"github.com/neuravault/backend/internal/models"
 	"github.com/neuravault/backend/pkg/api"
-	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
@@ -25,7 +25,7 @@ func NewAssetHandler(db *gorm.DB, cfg interface{}) *AssetHandler {
 func (h *AssetHandler) ListAssets(c *gin.Context) {
 	page := 1
 	pageSize := 20
-	
+
 	var assets []models.Asset
 	h.db.Preload("Creator").Order("created_at DESC").Find(&assets)
 
@@ -33,10 +33,10 @@ func (h *AssetHandler) ListAssets(c *gin.Context) {
 		"OK",
 		"Assets retrieved successfully",
 		gin.H{
-			"assets": assets,
-			"page": page,
+			"assets":    assets,
+			"page":      page,
 			"page_size": pageSize,
-			"total": len(assets),
+			"total":     len(assets),
 		},
 	))
 }
@@ -67,7 +67,8 @@ func (h *AssetHandler) GetAsset(c *gin.Context) {
 
 // CreateAsset 创建资源
 func (h *AssetHandler) CreateAsset(c *gin.Context) {
-	userID, _ := c.Get("user_id").(int64)
+	userIDRaw, _ := c.Get("user_id")
+	userID := userIDRaw.(int64)
 
 	var input struct {
 		Title        string   `json:"title" binding:"required,min=5,max=100"`
@@ -129,7 +130,8 @@ func (h *AssetHandler) CreateAsset(c *gin.Context) {
 // UpdateAsset 更新资源
 func (h *AssetHandler) UpdateAsset(c *gin.Context) {
 	id := c.Param("id")
-	userID, _ := c.Get("user_id").(int64)
+	userIDRaw, _ := c.Get("user_id")
+	userID := userIDRaw.(int64)
 
 	var asset models.Asset
 	if err := h.db.First(&asset, id).Error; err != nil {
@@ -205,7 +207,8 @@ func (h *AssetHandler) UpdateAsset(c *gin.Context) {
 // DeleteAsset 删除资源
 func (h *AssetHandler) DeleteAsset(c *gin.Context) {
 	id := c.Param("id")
-	userID, _ := c.Get("user_id").(int64)
+	userIDRaw, _ := c.Get("user_id")
+	userID := userIDRaw.(int64)
 
 	var asset models.Asset
 	if err := h.db.First(&asset, id).Error; err != nil {

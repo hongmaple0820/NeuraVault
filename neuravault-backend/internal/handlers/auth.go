@@ -2,23 +2,22 @@ package handlers
 
 import (
 	"net/http"
-	"strconv"
-	"time"
 
-	"github.com/neuravault/backend/internal/middleware"
+	"github.com/gin-gonic/gin"
 	"github.com/neuravault/backend/internal/models"
 	"github.com/neuravault/backend/internal/services"
 	"github.com/neuravault/backend/pkg/api"
-	"github.com/gin-gonic/gin"
-	"github.com/golang-jwt/jwt/v5"
+	"gorm.io/gorm"
 )
 
 type AuthHandler struct {
+	db          *gorm.DB
 	authService *services.AuthService
 }
 
 func NewAuthHandler(db *gorm.DB, jwtSecret string) *AuthHandler {
 	return &AuthHandler{
+		db:          db,
 		authService: services.NewAuthService(db, jwtSecret),
 	}
 }
@@ -87,7 +86,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		"LOGIN_SUCCESS",
 		"Login successful",
 		gin.H{
-			"user":  user,
+			"user":   user,
 			"tokens": tokens,
 		},
 	))
@@ -166,11 +165,12 @@ func (h *AuthHandler) GetProfile(c *gin.Context) {
 
 // UpdateProfile 更新用户信息
 func (h *AuthHandler) UpdateProfile(c *gin.Context) {
-	userID, _ := c.Get("user_id").(int64)
+	userIDRaw, _ := c.Get("user_id")
+	userID := userIDRaw.(int64)
 
 	var input struct {
-		Username string `json:"username,omitempty"`
-		Bio      string `json:"bio,omitempty"`
+		Username  string `json:"username,omitempty"`
+		Bio       string `json:"bio,omitempty"`
 		AvatarURL string `json:"avatar_url,omitempty"`
 	}
 
@@ -203,7 +203,7 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 		return
 	}
 
-	if err := services.GetDB().Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
+	if err := h.db.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, api.NewErrorResponse(
 			"INTERNAL_ERROR",
 			"Failed to update profile",
@@ -221,7 +221,8 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 
 // GetCredits 获取积分余额
 func (h *AuthHandler) GetCredits(c *gin.Context) {
-	userID, _ := c.Get("user_id").(int64)
+	userIDRaw, _ := c.Get("user_id")
+	userID := userIDRaw.(int64)
 
 	user, err := h.authService.GetUserByID(userID)
 	if err != nil {

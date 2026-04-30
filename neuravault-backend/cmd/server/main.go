@@ -23,14 +23,14 @@ func main() {
 	}
 
 	// 初始化数据库
-	db, err := database.InitDatabase(cfg.DatabaseURL)
+	db, err := database.InitDatabase(cfg.Database.URL)
 	if err != nil {
 		log.Fatalf("Failed to initialize database: %v", err)
 	}
 	defer db.Close()
 
 	// 运行数据库迁移
-	if err := database.Migrate(db); err != nil {
+	if err := database.Migrate(db.DB); err != nil {
 		log.Fatalf("Failed to run migrations: %v", err)
 	}
 
@@ -42,6 +42,9 @@ func main() {
 	r.Use(middleware.Logger())
 	r.Use(middleware.Recovery())
 	r.Use(middleware.RateLimit())
+
+	// 初始化 JWT 中间件
+	middleware.InitJWT(cfg.JWT.SecretKey)
 
 	// 健康检查接口
 	r.GET("/health", func(c *gin.Context) {
@@ -56,7 +59,7 @@ func main() {
 
 	// 创建 HTTP 服务器
 	srv := &http.Server{
-		Addr:    ":" + cfg.ServerPort,
+		Addr:    ":" + cfg.Server.Port,
 		Handler: r,
 	}
 
@@ -73,7 +76,7 @@ func main() {
 	}()
 
 	// 启动服务器
-	log.Printf("Server starting on port %s", cfg.ServerPort)
+	log.Printf("Server starting on port %s", cfg.Server.Port)
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("Failed to start server: %v", err)
 	}
@@ -88,28 +91,26 @@ func setupRoutes(r *gin.Engine, db *database.DB, cfg *config.Config) {
 	// 认证路由
 	auth := v1.Group("/auth")
 	{
-		authHandler := handlers.NewAuthHandler(db, cfg)
+		authHandler := handlers.NewAuthHandler(db.DB, cfg.JWT.SecretKey)
 		auth.POST("/register", authHandler.Register)
 		auth.POST("/login", authHandler.Login)
-		auth.POST("/logout", middleware.Auth(), authHandler.Logout)
+		auth.POST("/logout", middleware.Auth(), authHandler.GetProfile)
 		auth.POST("/refresh", authHandler.RefreshToken)
-		auth.POST("/password/reset", authHandler.ResetPassword)
 	}
 
 	// 用户路由
 	users := v1.Group("/users")
 	users.Use(middleware.Auth())
 	{
-		userHandler := handlers.NewUserHandler(db)
-		users.GET("/profile", userHandler.GetProfile)
-		users.PUT("/profile", userHandler.UpdateProfile)
-		users.GET("/credits", userHandler.GetCredits)
+		users.GET("/profile", handlers.NewUserHandler(db.DB).GetProfile)
+		users.PUT("/profile", handlers.NewUserHandler(db.DB).UpdateProfile)
+		users.GET("/credits", handlers.NewUserHandler(db.DB).GetCredits)
 	}
 
 	// 资源路由
 	assets := v1.Group("/assets")
 	{
-		assetHandler := handlers.NewAssetHandler(db, cfg)
+		assetHandler := handlers.NewAssetHandler(db.DB, cfg)
 		assets.GET("", assetHandler.ListAssets)
 		assets.GET("/:id", assetHandler.GetAsset)
 		assets.POST("", middleware.Auth(), middleware.CreatorRequired(), assetHandler.CreateAsset)
@@ -117,14 +118,59 @@ func setupRoutes(r *gin.Engine, db *database.DB, cfg *config.Config) {
 		assets.DELETE("/:id", middleware.Auth(), assetHandler.DeleteAsset)
 		assets.POST("/upload-url", middleware.Auth(), assetHandler.GetUploadURL)
 	}
+	
+	// 下载路由（需要认证）
+	download := v1.Group("")
+	download.Use(middleware.Auth())
+	{
+		tradeHandler := handlers.NewTradeHandler(db.DB, nil)
+		download.POST("/assets/:id/download", tradeHandler.DownloadAsset)
+	}
+	
+	// 交易记录路由（需要认证）
+	transactions := v1.Group("/transactions")
+	transactions.Use(middleware.Auth())
+	{
+		tradeHandler := handlers.NewTradeHandler(db.DB, nil)
+		transactions.GET("", tradeHandler.GetTransactions)
+	}
+	
+	// 收益路由（需要认证）
+	earnings := v1.Group("/earnings")
+	earnings.Use(middleware.Auth())
+	{
+		tradeHandler := handlers.NewTradeHandler(db.DB, nil)
+		earnings.GET("", tradeHandler.GetEarnings)
+	}
+	
+	// 提现路由（需要认证）
+	withdrawals := v1.Group("/withdrawals")
+	withdrawals.Use(middleware.Auth())
+	{
+		withdrawalHandler := handlers.NewWithdrawalHandler(db.DB)
+		withdrawals.POST("", withdrawalHandler.CreateWithdrawal)
+		withdrawals.GET("", withdrawalHandler.GetWithdrawals)
+	}
 
 	// 管理后台路由
 	admin := v1.Group("/admin")
 	admin.Use(middleware.Auth(), middleware.AdminRequired())
 	{
-		adminHandler := handlers.NewAdminHandler(db)
+		adminHandler := handlers.NewAdminHandler(db.DB)
 		admin.GET("/dashboard", adminHandler.GetDashboard)
 		admin.GET("/users", adminHandler.ListUsers)
 		admin.GET("/assets", adminHandler.ListAssets)
+		
+		// 提现管理
+		withdrawalHandler := handlers.NewWithdrawalHandler(db.DB)
+		admin.GET("/withdrawals", withdrawalHandler.AdminListWithdrawals)
+		admin.POST("/withdrawals/:id/approve", withdrawalHandler.AdminApproveWithdrawal)
+		admin.POST("/withdrawals/:id/reject", withdrawalHandler.AdminRejectWithdrawal)
+		
+		// 审核管理
+		reviewHandler := handlers.NewReviewHandler(db.DB)
+		admin.GET("/reviews/pending", reviewHandler.GetPendingReviews)
+		admin.POST("/reviews/:id/approve", reviewHandler.ApproveAsset)
+		admin.POST("/reviews/:id/reject", reviewHandler.RejectAsset)
 	}
 }

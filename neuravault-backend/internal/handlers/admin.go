@@ -3,9 +3,9 @@ package handlers
 import (
 	"net/http"
 
+	"github.com/gin-gonic/gin"
 	"github.com/neuravault/backend/internal/models"
 	"github.com/neuravault/backend/pkg/api"
-	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
@@ -20,11 +20,11 @@ func NewAdminHandler(db *gorm.DB) *AdminHandler {
 // GetDashboard 获取仪表盘数据
 func (h *AdminHandler) GetDashboard(c *gin.Context) {
 	var stats struct {
-		TotalUsers      int64 `json:"total_users"`
-		TotalAssets     int64 `json:"total_assets"`
-		TotalDownloads  int64 `json:"total_downloads"`
-		PendingReviews  int64 `json:"pending_reviews"`
-		TotalRevenue    int64 `json:"total_revenue"`
+		TotalUsers     int64 `json:"total_users"`
+		TotalAssets    int64 `json:"total_assets"`
+		TotalDownloads int64 `json:"total_downloads"`
+		PendingReviews int64 `json:"pending_reviews"`
+		TotalRevenue   int64 `json:"total_revenue"`
 	}
 
 	h.db.Model(&models.User{}).Count(&stats.TotalUsers)

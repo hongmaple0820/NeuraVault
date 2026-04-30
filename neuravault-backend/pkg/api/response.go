@@ -1,5 +1,7 @@
 package api
 
+import "time"
+
 // ErrorResponse API 错误响应
 type ErrorResponse struct {
 	Code      string      `json:"code"`
