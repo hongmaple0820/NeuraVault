@@ -25,6 +25,9 @@ npm-debug.log*
 *.db
 *.sqlite
 
+# 上传文件
+uploads/
+
 # Git LFS
 .gitattributes
 
