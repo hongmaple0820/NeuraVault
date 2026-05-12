@@ -1,0 +1,130 @@
+version: '3.8'
+
+services:
+  #  PostgreSQL 数据库
+  postgres:
+    image: postgres:15-alpine
+    container_name: neuravault-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-neuravault}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-neuravault123}
+      POSTGRES_DB: ${POSTGRES_DB:-neuravault}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - neuravault-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-neuravault}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  #  Redis 缓存
+  redis:
+    image: redis:7-alpine
+    container_name: neuravault-redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - neuravault-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  #  MinIO 对象存储
+  minio:
+    image: minio/minio:latest
+    container_name: neuravault-minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin123}
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    networks:
+      - neuravault-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  #  后端服务
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../Dockerfile.prod
+      target: backend
+    container_name: neuravault-backend
+    environment:
+      SERVER_PORT: 8080
+      DATABASE_URL: postgres://${POSTGRES_USER:-neuravault}:${POSTGRES_PASSWORD:-neuravault123}@postgres:5432/${POSTGRES_DB:-neuravault}?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET}
+      STORAGE_TYPE: minio
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin123}
+      MINIO_BUCKET: neuravault
+      LOG_LEVEL: info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - neuravault-network
+    restart: unless-stopped
+    volumes:
+      - ./logs:/root/logs
+
+  #  前端服务
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../Dockerfile.prod
+      target: frontend
+    container_name: neuravault-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: /api/v1
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost}
+    depends_on:
+      - backend
+    networks:
+      - neuravault-network
+    restart: unless-stopped
+
+  #  Nginx 反向代理
+  nginx:
+    image: nginx:alpine
+    container_name: neuravault-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - neuravault-network
+    restart: unless-stopped
+
+networks:
+  neuravault-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
