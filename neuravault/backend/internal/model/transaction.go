@@ -29,8 +29,8 @@ func (Transaction) TableName() string {
 // Download 下载记录模型
 type Download struct {
 	ID              int64      `gorm:"primaryKey" json:"id"`
-	UserID          int64      `gorm:"not null;index" json:"user_id"`
-	AssetID         int64      `gorm:"not null;index" json:"asset_id"`
+	UserID          int64      `gorm:"not null;index:idx_user_asset,unique" json:"user_id"`
+	AssetID         int64      `gorm:"not null;index:idx_user_asset,unique;index" json:"asset_id"`
 	CreditsPaid     int        `gorm:"not null" json:"credits_paid"`
 	CreatorEarnings int        `gorm:"not null" json:"creator_earnings"`
 	PlatformFee     int        `gorm:"not null" json:"platform_fee"`

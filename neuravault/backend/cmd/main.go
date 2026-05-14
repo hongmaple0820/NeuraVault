@@ -7,6 +7,7 @@ import (
 	"github.com/neuravault/backend/internal/database"
 	"github.com/neuravault/backend/internal/handler"
 	"github.com/neuravault/backend/internal/middleware"
+	"github.com/neuravault/backend/internal/utils"
 )
 
 func main() {
@@ -15,6 +16,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to load config: %v", err)
 	}
+
+	// 初始化 JWT Secret
+	utils.InitJWTSecret(cfg.JWTSecret)
 
 	// 初始化日志
 	if err := config.InitLogger(cfg); err != nil {

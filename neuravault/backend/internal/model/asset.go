@@ -12,8 +12,8 @@ type Asset struct {
 	CreatorID     int64      `gorm:"not null;index" json:"creator_id"`
 	Title         string     `gorm:"size:200;not null" json:"title"`
 	Description   string     `gorm:"type:text" json:"description"`
-	AssetType     string     `gorm:"size:20;not null;index" json:"asset_type"`
-	CategoryID    int64      `gorm:"index" json:"category_id"`
+	AssetType     string     `gorm:"size:20;not null;index:idx_asset_type_status" json:"asset_type"`
+	CategoryID    int64      `gorm:"index:idx_category_status" json:"category_id"`
 	Tags          JSONB      `gorm:"type:text" json:"tags"`
 	FileURL       string     `gorm:"size:500;not null" json:"file_url"`
 	ThumbnailURL  string     `gorm:"size:500" json:"thumbnail_url"`
@@ -28,7 +28,7 @@ type Asset struct {
 	ViewCount     int        `gorm:"default:0" json:"view_count"`
 	RatingAvg     float64    `gorm:"default:0" json:"rating_avg"`
 	RatingCount   int        `gorm:"default:0" json:"rating_count"`
-	Status        string     `gorm:"size:20;default:'pending';index" json:"status"`
+	Status        string     `gorm:"size:20;default:'pending';index:idx_asset_type_status,index:idx_category_status" json:"status"`
 	RejectReason  string     `gorm:"size:500" json:"reject_reason"`
 	PublishedAt   *time.Time `json:"published_at"`
 	CreatedAt     time.Time  `gorm:"autoCreateTime;index" json:"created_at"`

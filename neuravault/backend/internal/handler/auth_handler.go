@@ -2,8 +2,11 @@ package handler
 
 import (
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/neuravault/backend/internal/middleware"
 	"github.com/neuravault/backend/internal/model"
 	"github.com/neuravault/backend/internal/utils"
 )
@@ -29,13 +32,13 @@ func handleRegister(c *gin.Context) {
 
 	token, err := utils.GenerateToken(user.ID, user.Username, user.UserType, user.CreatorLevel)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, model.ErrorResponse("INTERNAL_ERROR", err.Error()))
+		middleware.SafeErrorResponse(c, http.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected error occurred")
 		return
 	}
 
 	refreshToken, err := utils.GenerateRefreshToken(user.ID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, model.ErrorResponse("INTERNAL_ERROR", err.Error()))
+		middleware.SafeErrorResponse(c, http.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected error occurred")
 		return
 	}
 
@@ -71,13 +74,13 @@ func handleLogin(c *gin.Context) {
 
 	token, err := utils.GenerateToken(user.ID, user.Username, user.UserType, user.CreatorLevel)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, model.ErrorResponse("INTERNAL_ERROR", err.Error()))
+		middleware.SafeErrorResponse(c, http.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected error occurred")
 		return
 	}
 
 	refreshToken, err := utils.GenerateRefreshToken(user.ID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, model.ErrorResponse("INTERNAL_ERROR", err.Error()))
+		middleware.SafeErrorResponse(c, http.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected error occurred")
 		return
 	}
 
@@ -92,6 +95,20 @@ func handleLogin(c *gin.Context) {
 
 // handleLogout 用户登出
 func handleLogout(c *gin.Context) {
+	// 获取当前token
+	authHeader := c.GetHeader("Authorization")
+	if authHeader != "" {
+		parts := strings.SplitN(authHeader, " ", 2)
+		if len(parts) == 2 && parts[0] == "Bearer" {
+			token := parts[1]
+			// 将token加入黑名单
+			if tokenBlacklist != nil {
+				// Token有效期15分钟，黑名单保留16分钟
+				tokenBlacklist.Add(c, token, 16*time.Minute)
+			}
+		}
+	}
+	
 	c.JSON(http.StatusOK, model.SuccessResponse("logged out"))
 }
 
@@ -108,13 +125,13 @@ func handleRefreshToken(c *gin.Context) {
 
 	userID, err := utils.ParseRefreshToken(req.RefreshToken)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, model.ErrorResponse("UNAUTHORIZED", err.Error()))
+		middleware.SafeErrorResponse(c, http.StatusUnauthorized, "UNAUTHORIZED", middleware.GetSafeErrorMessage(err))
 		return
 	}
 
 	newToken, err := utils.GenerateToken(userID, "", "user", 1)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, model.ErrorResponse("INTERNAL_ERROR", err.Error()))
+		middleware.SafeErrorResponse(c, http.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected error occurred")
 		return
 	}
 

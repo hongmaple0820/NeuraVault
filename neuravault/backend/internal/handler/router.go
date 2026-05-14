@@ -11,19 +11,21 @@ import (
 	"github.com/neuravault/backend/internal/middleware"
 	"github.com/neuravault/backend/internal/pkg/storage"
 	"github.com/neuravault/backend/internal/service"
+	"github.com/neuravault/backend/internal/utils"
 	"gorm.io/gorm"
 )
 
 var (
-	localDB           *gorm.DB
-	userService       *service.UserService
-	moderationService *service.ContentModerationService
-	tradeService      *service.TradeService
-	assetService      *service.AssetService
-	searchService     *service.SearchService
+	localDB             *gorm.DB
+	userService         *service.UserService
+	moderationService   *service.ContentModerationService
+	tradeService        *service.TradeService
+	assetService        *service.AssetService
+	searchService       *service.SearchService
 	notificationService *service.NotificationService
-	reviewService     *service.ReviewService
-	paymentService    *service.PaymentService
+	reviewService       *service.ReviewService
+	paymentService      *service.PaymentService
+	tokenBlacklist      *utils.TokenBlacklist
 )
 
 func NewRouter(cfg *config.Config) *gin.Engine {
@@ -44,6 +46,15 @@ func NewRouter(cfg *config.Config) *gin.Engine {
 	notificationService = service.NewNotificationService(localDB)
 	reviewService = service.NewReviewService(localDB)
 	paymentService = service.NewPaymentService(localDB)
+
+	// 初始化Token黑名单（使用Redis）
+	if cfg.RedisURL != "" {
+		tokenBlacklist, err = utils.NewTokenBlacklist(cfg.RedisURL)
+		if err != nil {
+			// Redis连接失败不影响基本功能，记录日志即可
+			gin.DefaultWriter.Write([]byte("Warning: Failed to initialize token blacklist: " + err.Error() + "\n"))
+		}
+	}
 
 	// 初始化存储服务
 	var fileStorage storage.FileStorage
@@ -70,6 +81,11 @@ func NewRouter(cfg *config.Config) *gin.Engine {
 			"message": "NeuraVault API is running",
 		})
 	})
+
+	// 应用XSS防护中间件
+	r.Use(middleware.XSSProtection())
+	// 应用错误处理中间件
+	r.Use(middleware.ErrorHandler())
 
 	// API v1 路由组
 	v1 := r.Group("/api/v1")

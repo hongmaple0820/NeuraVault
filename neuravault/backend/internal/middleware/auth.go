@@ -30,6 +30,16 @@ func Auth() gin.HandlerFunc {
 
 		tokenString := parts[1]
 
+		// 检查token是否在黑名单中
+		if utils.TokenBlacklistInstance != nil {
+			isBlacklisted, err := utils.TokenBlacklistInstance.IsBlacklisted(c, tokenString)
+			if err == nil && isBlacklisted {
+				c.JSON(http.StatusUnauthorized, model.ErrorResponse("UNAUTHORIZED", "Token has been revoked"))
+				c.Abort()
+				return
+			}
+		}
+
 		// 解析 token
 		claims, err := utils.ParseToken(tokenString)
 		if err != nil {

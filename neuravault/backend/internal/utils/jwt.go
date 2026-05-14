@@ -8,7 +8,14 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-var jwtSecret = []byte("neuravault-secret-key-change-in-production")
+var jwtSecret []byte
+
+func InitJWTSecret(secret string) {
+	if secret == "" || secret == "neuravault-secret-key-change-in-production" {
+		panic("JWT_SECRET must be set to a secure value")
+	}
+	jwtSecret = []byte(secret)
+}
 
 type Claims struct {
 	UserID       int64  `json:"user_id"`
@@ -42,7 +49,7 @@ func GenerateRefreshToken(userID int64) (string, error) {
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(7 * 24 * time.Hour)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
 		Issuer:    "neuravault",
-		Subject:   string(rune(userID)),
+		Subject:   strconv.FormatInt(userID, 10),
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)

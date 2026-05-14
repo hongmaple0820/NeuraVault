@@ -7,9 +7,11 @@ import (
 	"io"
 	"mime/multipart"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/neuravault/backend/internal/middleware"
 	"github.com/neuravault/backend/internal/model"
 	"github.com/neuravault/backend/internal/pkg/storage"
 	"github.com/neuravault/backend/internal/pkg/validator"
@@ -62,21 +64,21 @@ func (s *AssetService) CreateAsset(creatorID int64, file multipart.File, filenam
 	}
 	fileSize := int64(len(content))
 
-	// 创建资源记录
+	// 创建资源记录（对输入进行XSS清理）
 	asset := &model.Asset{
 		CreatorID:     creatorID,
-		Title:         req.Title,
-		Description:   req.Description,
+		Title:         middleware.SanitizeString(req.Title),
+		Description:   middleware.SanitizeString(req.Description),
 		AssetType:     req.AssetType,
 		CategoryID:    req.CategoryID,
-		Tags:          sliceToJSONB(req.Tags),
+		Tags:          sanitizeTags(req.Tags),
 		FileURL:       storePath,
 		FileSize:      fileSize,
 		FileFormat:    strings.TrimPrefix(ext, "."),
 		PriceCredits:  req.PriceCredits,
 		LicenseType:   req.LicenseType,
-		AIModelUsed:   req.AIModelUsed,
-		PromptUsed:    req.PromptUsed,
+		AIModelUsed:   middleware.SanitizeString(req.AIModelUsed),
+		PromptUsed:    middleware.SanitizeString(req.PromptUsed),
 		Status:        "pending",
 	}
 
@@ -289,7 +291,15 @@ type ListAssetsResponse struct {
 func sliceToJSONB(slice []string) model.JSONB {
 	result := make(model.JSONB)
 	for i, s := range slice {
-		result[string(rune(i))] = s
+		result[strconv.Itoa(i)] = middleware.SanitizeString(s)
+	}
+	return result
+}
+
+func sanitizeTags(tags []string) model.JSONB {
+	result := make(model.JSONB)
+	for i, tag := range tags {
+		result[strconv.Itoa(i)] = middleware.SanitizeString(tag)
 	}
 	return result
 }
